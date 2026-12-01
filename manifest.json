@@ -4,7 +4,7 @@
   "description": "Lessons, backing tracks and a daily practice tally",
   "lang": "he",
   "dir": "rtl",
-  "id": "./",
+  "id": "/sax-practice/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
