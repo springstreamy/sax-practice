@@ -1,7 +1,7 @@
 // Lets the practice book open as an installed app, and open even with no connection.
 // Network first, so updates show up right away; the saved copy is used only when offline.
 // Practice data itself is not cached here: it lives in the cloud database.
-const CACHE = 'sax-practice-v1';
+const CACHE = 'sax-practice-v2';
 const FILES = ['./', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'];
 
