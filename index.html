@@ -2,7 +2,15 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d8a12d">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="סקסופון">
 <title>Sax Practice Book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Secular+One&family=Rubik:wght@400;500;600&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -153,6 +161,11 @@ textarea{min-height:80px;resize:vertical}
 .auth{max-width:420px;margin:24px auto;background:var(--paper);border-radius:20px;padding:24px;display:grid;gap:14px}
 .auth .err{color:var(--red);margin:0;font-size:14px;min-height:1em}
 .acct{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.lang.inst{background:var(--brass-ink);color:var(--brass)}
+.lang[hidden]{display:none}
+.isteps{margin:0;padding-inline-start:22px;display:grid;gap:10px;font-size:17px}
+.isteps .k{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);vertical-align:middle;font-size:16px}
+@media (display-mode:standalone){.top{padding-top:max(22px,env(safe-area-inset-top))}}
 @media(max-width:600px){.task{grid-template-columns:minmax(0,1fr)}.task .ctl{grid-row:auto;grid-column:1;justify-content:flex-end}.ex{grid-template-columns:minmax(0,1fr)}.ex .acts{grid-row:auto;grid-column:1}.datebar .d{font-size:26px;width:100%}.trow{grid-template-columns:minmax(0,1fr) 72px 44px}}
 </style>
 </head>
@@ -161,6 +174,7 @@ textarea{min-height:80px;resize:vertical}
   <div class="brand">
     <svg width="54" height="54" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#1b1408" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40 6l-8 4"/><path d="M32 10v28c0 10 6 16 14 16s12-6 12-12V34"/><path d="M52 34h12"/></g><g fill="#1b1408"><circle cx="32" cy="20" r="2.6"/><circle cx="32" cy="28" r="2.6"/><circle cx="36" cy="38" r="2.6"/></g></svg>
     <div class="tx"><h1 data-i="appTitle">מחברת תרגול סקסופון</h1><p data-i="tagline"></p></div>
+    <button class="lang inst" id="inst" type="button" hidden></button>
     <button class="lang" id="lang" type="button"></button>
   </div>
   <nav><a href="#today" data-i="navToday"></a><a href="#units" data-i="navLessons"></a><a href="#exercises" data-i="navEx"></a></nav>
@@ -171,6 +185,7 @@ textarea{min-height:80px;resize:vertical}
 <div class="sheet" id="exsheet" role="dialog" aria-modal="true"><div class="box" id="exbox"></div></div>
 <div class="sheet" id="confirm" role="dialog" aria-modal="true"><div class="box" style="max-width:440px"><p id="cfmsg" style="margin:0;font-size:17px"></p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="cfno" data-i="cancel"></button><button class="btn red" id="cfyes" data-i="del"></button></div></div></div>
 <div class="lb" id="lb" role="dialog" aria-modal="true"><div class="bar"><button class="btn ghost sm" id="lbprev" data-i="prev"></button><span id="lbcount"></span><div class="row"><button class="btn ghost sm" id="lbzoom" data-i="zoom"></button><button class="btn ghost sm" id="lbnext" data-i="next"></button><button class="btn ghost sm" id="lbclose" data-i="close"></button></div></div><div class="pic"><img id="lbimg" alt=""></div></div>
+<div class="sheet" id="instsheet" role="dialog" aria-modal="true"><div class="box" style="max-width:480px" id="instbox"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -308,6 +323,35 @@ async function importBackup(file){const s=ST();let b;try{b=JSON.parse(await file
       for(const[id,e]of Object.entries(b.exercises||{})){put('exercises',id,e);n++}
       for(const[m,d]of Object.entries(b.log||{})){const cur=S.log[m]||{};const mg={d:{...(cur.d||{})},m:{...(cur.m||{}),...(d.m||{})}};for(const[k,v]of Object.entries(d.d||{}))mg.d[k]={...(mg.d[k]||{}),...v};put('log',m,mg);n++}
       render();toast(s.imported(n))}catch(e){toast(T.couldNot+(e.message||e))}})}
+/* ---------- install as an app (PC and phone) ---------- */
+const INS={
+ en:{btn:'⤓ Install app',title:'Install the practice book',done:'Installed. Open it from your home screen or Start menu.',close:'Got it',
+  ios:['Tap the <span class="k">Share</span> button <span class="k">⬆︎</span> (bottom of the screen in Safari, or next to the address bar).','Scroll down and tap <span class="k">Add to Home Screen</span>.','Tap <span class="k">Add</span>. The sax icon appears on your home screen.'],
+  mac:['In the Safari menu bar choose <span class="k">File</span>.','Choose <span class="k">Add to Dock…</span>, then <span class="k">Add</span>.'],
+  other:['Open this page in <b>Chrome</b> or <b>Edge</b> (PC or Android) or in <b>Safari</b> (iPhone, iPad, Mac).','Press the <b>Install app</b> button at the top of the page.']},
+ he:{btn:'⤓ התקנה כאפליקציה',title:'התקנת מחברת התרגול',done:'הותקן. פותחים מהמסך הראשי או מתפריט התחל.',close:'הבנתי',
+  ios:['לוחצים על כפתור <span class="k">שיתוף</span> <span class="k">⬆︎</span> (בתחתית המסך בספארי, או ליד שורת הכתובת).','גוללים למטה ולוחצים <span class="k">הוספה למסך הבית</span>.','לוחצים <span class="k">הוספה</span>. סמל הסקסופון יופיע במסך הבית.'],
+  mac:['בשורת התפריטים של ספארי בוחרים <span class="k">קובץ</span>.','בוחרים <span class="k">הוספה ל־Dock…</span> ואז <span class="k">הוספה</span>.'],
+  other:['פותחים את הדף ב־<b>Chrome</b> או ב־<b>Edge</b> (מחשב או אנדרואיד), או ב־<b>Safari</b> (אייפון, אייפד, מק).','לוחצים על כפתור <b>התקנה כאפליקציה</b> בראש הדף.']}};
+const IT=()=>INS[lang]||INS.en;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ua=navigator.userAgent;
+const isIOS=/iPad|iPhone|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+const isMacSafari=!isIOS&&/Macintosh/.test(ua)&&/Safari\//.test(ua)&&!/Chrome|Chromium|Edg|Firefox/.test(ua);
+let deferredInstall=null;
+function instRefresh(){const b=$('#inst');b.textContent=IT().btn;b.hidden=standalone()||!(deferredInstall||isIOS||isMacSafari)}
+function instSheet(kind){const s=IT();$('#instbox').innerHTML='<div class="spread"><h2>'+esc(s.title)+'</h2><button class="icon" id="instx" aria-label="'+esc(T.close)+'">×</button></div><ol class="isteps">'+s[kind].map(x=>'<li>'+x+'</li>').join('')+'</ol><div class="row" style="justify-content:flex-end"><button class="btn" id="instok">'+esc(s.close)+'</button></div>';
+  $('#instsheet').classList.add('open');$('#instok').focus()}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;instRefresh()});
+addEventListener('appinstalled',()=>{deferredInstall=null;instRefresh();toast(IT().done)});
+document.addEventListener('click',async e=>{
+  if(e.target.closest('#inst')){if(deferredInstall){const p=deferredInstall;deferredInstall=null;p.prompt();try{await p.userChoice}catch(x){}instRefresh()}else instSheet(isIOS?'ios':isMacSafari?'mac':'other');return}
+  if(e.target.closest('#instx,#instok')||e.target.id==='instsheet')$('#instsheet').classList.remove('open')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#instsheet').classList.remove('open')});
+$('#lang').addEventListener('click',()=>setTimeout(instRefresh,0));
+instRefresh();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
 document.addEventListener('click',async e=>{if(e.target.closest('#sbout')){await sb.auth.signOut();location.reload()}});
 document.addEventListener('change',e=>{if(e.target.id==='sbimp'&&e.target.files[0]){importBackup(e.target.files[0]);e.target.value=''}});
 let view='today',day=todayKey();
@@ -563,6 +607,7 @@ addEventListener('hashchange',route);
 (async()=>{idb=await idbOpen();const h=location.hash.slice(1);view=['today','units','exercises'].includes(h)?h:'today';
   let db=null;if(window.claude&&typeof window.claude.use==='function'){try{db=await window.claude.use('db')}catch(e){}try{assets=await window.claude.use('assets')}catch(e){}}
   if(db){backend=cloudBackend(db);backend.start()}
+  else if(/^https:\/\//.test(SB_URL)&&!window.supabase){$('#main').innerHTML='<div class="empty"><h2>'+esc(lang==='he'?'אין חיבור לאינטרנט':'No internet connection')+'</h2><p>'+esc(lang==='he'?'מחברת התרגול שמורה בענן. התחברו לאינטרנט ונסו שוב.':'Your practice book is saved in the cloud. Connect to the internet and try again.')+'</p><button class="btn" onclick="location.reload()">'+esc(lang==='he'?'ניסיון חוזר':'Try again')+'</button></div>'}
   else if(sbOn()){sb=window.supabase.createClient(SB_URL,SB_KEY);const{data}=await sb.auth.getSession();if(data&&data.session)startSb(data.session.user);else vLogin('in')}
   else{backend=localBackend;ready=true;await localBackend.start().catch(()=>{toast(T.blocked)});render()}
 })();
