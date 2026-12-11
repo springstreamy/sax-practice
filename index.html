@@ -149,6 +149,14 @@ textarea{min-height:80px;resize:vertical}
 .krow{grid-template-columns:minmax(0,1fr) auto 44px}
 .lb{position:fixed;inset:0;background:rgb(10 8 5/.94);z-index:30;display:none;flex-direction:column}
 .lb.open{display:flex}
+.carry{border:1.5px dashed var(--brass);border-radius:16px;padding:4px 14px 10px;background:var(--paper)}
+.carry summary{font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.crow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.cthumb{width:56px;height:56px;border-radius:8px;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.cthumb img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+.cinfo{display:grid;gap:2px;min-width:0}
+.cinfo strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag.cont{background:var(--brass);color:var(--brass-ink);justify-self:start}
 /* play mode: the notes on the stand, the tally and the backing track always within reach */
 .playbtn svg{flex:none}
 .play{position:fixed;inset:0;z-index:25;background:var(--bg);display:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
@@ -507,9 +515,9 @@ function refreshRow(row,pop){const key=row.dataset.key,t=+row.dataset.target,n=g
 function weekStrip(){const start=addDays(day,-6);const ks=[...Array(7)].map((_,i)=>addDays(start,i));const tots=ks.map(dayTotal);const mx=Math.max(5,...tots);const les=lessonDays();
   return '<div class="week" aria-label="'+esc(T.week)+'">'+ks.map((k,i)=>'<button data-day="'+k+'" aria-pressed="'+(k===day)+'"'+(les.has(k)?' class="les" title="'+esc(T.lessonMark)+'"':'')+'><b>'+tots[i]+'</b><span class="bar"><i style="height:'+Math.round(tots[i]/mx*100)+'%"></i></span><span>'+esc(wdShort(k))+' '+parseKey(k).getDate()+'</span><span class="mn">'+(getMin(k)?esc(T.minutes(getMin(k))):'')+'</span></button>').join('')+'</div><div class="legend"><i></i>'+esc(T.lessonMark)+'</div>'}
 function taskView(u,t,i){const key='u:'+u.id+':'+t.id,title=t.text||T.taskN(i+1);const pg=t.pages||[],tr=t.tracks||[];
-  if(!pg.length&&!tr.length)return taskRow(key,title,t.target);
-  return '<article class="tcard'+(pg.length?'':' nopic')+'">'+(pg.length?'<div class="score">'+pg.map((p,j)=>'<button class="pg" data-play="'+esc(u.id)+'|'+esc(t.id)+'" aria-label="'+esc(PT().open+' · '+title)+'"><img'+srcAttr(p)+' alt="'+esc(title)+'"></button>').join('')+'</div>':'')+
-    '<div class="side">'+taskRow(key,title,t.target)+'<div><button class="btn sm playbtn" data-play="'+esc(u.id)+'|'+esc(t.id)+'">'+PLAY_SVG+esc(PT().open)+'</button></div>'+tr.map((x,j)=>'<div data-player="'+esc(u.id)+'|'+esc(t.id)+'|'+j+'"></div>').join('')+'</div></article>'}
+  if(!pg.length&&!tr.length)return taskRow(key,title,t.target,contTag(t));
+  return '<article class="tcard'+(pg.length?'':' nopic')+'">'+(pg.length?'<div class="score">'+pg.map((p,j)=>'<button class="pg" data-play="'+esc(u.id)+'|'+esc(t.id)+'" aria-label="'+esc(PT().open+' · '+title)+'"><img '+srcAttr(p)+' alt="'+esc(title)+'"></button>').join('')+'</div>':'')+
+    '<div class="side">'+taskRow(key,title,t.target,contTag(t))+'<div><button class="btn sm playbtn" data-play="'+esc(u.id)+'|'+esc(t.id)+'">'+PLAY_SVG+esc(PT().open)+'</button></div>'+tr.map((x,j)=>'<div data-player="'+esc(u.id)+'|'+esc(t.id)+'|'+j+'"></div>').join('')+'</div></article>'}
 function unitBlock(u,kicker){let h='<section class="block"><header><div><span class="kicker">'+esc(kicker)+'</span><h2>'+esc(u.title||T.untitled)+'</h2></div><button class="btn ghost sm" data-edit="'+esc(u.id)+'">'+esc(T.edit)+'</button></header>';
   if(u.pages?.length)h+='<div class="pages">'+u.pages.map((p,i)=>'<button data-lb="'+esc(u.id)+'|_|'+i+'" aria-label="'+esc(T.page(i+1,u.pages.length))+'"><img '+srcAttr(p)+' alt="'+esc(T.page(i+1,u.pages.length))+'"></button>').join('')+'</div>';
   (u.tracks||[]).forEach((t,i)=>{h+='<div data-player="'+esc(u.id)+'|_|'+i+'"></div>'});
@@ -559,6 +567,32 @@ const mKey=m=>m.a||m.l;
 const allMedia=u=>[...(u.pages||[]),...(u.tracks||[]),...(u.tasks||[]).flatMap(t=>[...(t.pages||[]),...(t.tracks||[])])];
 const newTask=()=>({id:uid(),text:'',target:5,pages:[],tracks:[]});
 const holder=w=>w==='g'?draft:(draft.tasks[+w]||draft);
+
+/* carry tasks over from the previous lesson: notes and tracks are shared, not copied, and the count starts fresh */
+const CRS={
+ en:{title:'Continue tasks from the previous lesson',hint:d=>'Tasks from the lesson on '+d+'. Their notes and backing tracks come along, so there is nothing to scan again.',
+  add:'+ Continue',added:'✓ Added',all:'Continue all',tag:d=>'Continued from '+d,meta:(p,t,n)=>[p?p+(p>1?' pages':' page'):'',t?t+(t>1?' tracks':' track'):'',n+' a day'].filter(Boolean).join(' · ')},
+ he:{title:'המשך משימות מהשיעור הקודם',hint:d=>'משימות מהשיעור של '+d+'. התווים והפלייבקים עוברים איתן, בלי לסרוק שוב.',
+  add:'+ להמשיך',added:'✓ נוסף',all:'להמשיך את כולן',tag:d=>'ממשיך מ־'+d,meta:(p,t,n)=>[p?(p>1?p+' עמודי תווים':'עמוד תווים'):'',t?(t>1?t+' פלייבקים':'פלייבק'):'',n+' ביום'].filter(Boolean).join(' · ')}};
+const CT=()=>CRS[lang]||CRS.en;
+const contTag=t=>t&&t.carried&&t.carried.d?'<span class="tag cont">'+esc(CT().tag(fmtDM(t.carried.d)))+'</span>':'';
+function prevLesson(d){return units().find(u=>u.id!==draftId&&u.lesson<d.lesson&&(u.tasks||[]).length)||null}
+const originOf=t=>t.carried?t.carried.t:null;
+function carryHtml(d){const p=prevLesson(d);if(!p)return '';const s=CT();const have=new Set(d.tasks.map(originOf).filter(Boolean));
+  const left=p.tasks.filter(t=>!have.has(t.id)).length;
+  return '<details class="carry"'+(draftId?'':' open')+'><summary>'+esc(s.title)+'</summary><p class="small muted" style="margin:0 0 6px">'+esc(s.hint(fmtShort(p.lesson)))+'</p>'+
+    p.tasks.map((t,i)=>{const pg=t.pages||[],done=have.has(t.id);
+      return '<div class="crow"><span class="cthumb">'+(pg[0]?'<img '+srcAttr(pg[0])+' alt="">':'')+'</span><div class="cinfo"><strong>'+esc(t.text||T.taskN(i+1))+'</strong><span class="small muted">'+esc(s.meta(pg.length,(t.tracks||[]).length,+t.target||0))+'</span></div>'+
+        (done?'<span class="tag">'+esc(s.added)+'</span>':'<button class="btn ghost sm" data-ed="carry" data-c="'+esc(t.id)+'">'+esc(s.add)+'</button>')+'</div>'}).join('')+
+    (left>1?'<div class="row" style="justify-content:flex-end;padding-top:8px"><button class="btn sm" data-ed="carryall">'+esc(s.all)+'</button></div>':'')+'</details>'}
+function carryTasks(ids){const p=prevLesson(draft);if(!p)return;const have=new Set(draft.tasks.map(originOf).filter(Boolean));
+  const blank=t=>!t.text.trim()&&!t.pages.length&&!t.tracks.length&&!t.carried;
+  draft.tasks=draft.tasks.filter(t=>!blank(t));
+  for(const t of p.tasks){if(!ids.includes(t.id)||have.has(t.id))continue;
+    draft.tasks.push({...JSON.parse(JSON.stringify(t)),pages:JSON.parse(JSON.stringify(t.pages||[])),tracks:JSON.parse(JSON.stringify(t.tracks||[])),id:uid(),carried:{u:p.id,t:t.id,d:p.lesson}})}
+  activeTi=Math.max(0,draft.tasks.length-1);drawEditor()}
+/* a picture or track may now belong to several lessons: only delete it when no other lesson uses it */
+const usedElsewhere=(k,exceptId)=>Object.entries(S.units).some(([id,u])=>id!==exceptId&&allMedia(u).some(m=>mKey(m)===k));
 function openUnit(id){draftId=id||null;added=[];activeTi=0;const u=id&&S.units[id];
   draft=u?JSON.parse(JSON.stringify({...u,lesson:lessonOf(u)})):{title:T.defName(Object.keys(S.units).length+1),lesson:(view==='today'&&day<=todayKey()?day:todayKey()),pages:[],tracks:[],tasks:[newTask()],notes:'',keep:false,created:Date.now()};
   draft.pages=draft.pages||[];draft.tracks=draft.tracks||[];draft.tasks=(draft.tasks||[]).map(t=>({pages:[],tracks:[],...t}));
@@ -569,13 +603,15 @@ function dropHtml(w,text){return '<div class="drop" data-drop="'+w+'"><p class="
 function drawEditor(){const d=draft;const b=$('#edbox');const genOpen=d.pages.length||d.tracks.length||!d.tasks.length;
   b.innerHTML='<div class="spread"><h2>'+esc(draftId?T.editLesson:T.newLesson)+'</h2><button class="icon" data-ed="close" aria-label="'+esc(T.close)+'">×</button></div>'+
   '<div class="row" style="align-items:end"><label class="f" style="flex:0 1 200px">'+esc(T.lessonDate)+'<input type="date" id="ed-date" value="'+esc(d.lesson)+'" required></label><label class="f" style="flex:1 1 260px">'+esc(T.name)+'<input type="text" id="ed-title" value="'+esc(d.title)+'" placeholder="'+esc(T.namePh)+'"></label></div>'+
-  '<div><h3>'+esc(T.tasks)+'</h3><p class="small muted" style="margin:4px 0 10px">'+esc(T.taskHint)+'</p>'+d.tasks.map((t,i)=>'<div class="tblock'+(i===activeTi?' active':'')+'" data-ti="'+i+'"><span class="tag now ptag">'+esc(T.pastingHere)+'</span><div class="trow" style="margin:0"><input type="text" data-tt="'+i+'" value="'+esc(t.text)+'" placeholder="'+esc(T.taskPh)+'" aria-label="'+esc(T.taskN(i+1))+'"><input type="number" min="0" max="40" data-tn="'+i+'" value="'+(+t.target||0)+'" aria-label="'+esc(T.timesDay)+'" title="'+esc(T.timesDay)+'"><button class="icon" data-ed="rmtask" data-i="'+i+'" aria-label="'+esc(T.remove)+'">×</button></div>'+thumbsHtml(t.pages,i)+tracksHtml(t.tracks,i)+dropHtml(i,T.pasteTask)+'</div>').join('')+'<button class="btn ghost sm" data-ed="addtask">'+esc(T.addTask)+'</button></div>'+
+  carryHtml(d)+
+  '<div><h3>'+esc(T.tasks)+'</h3><p class="small muted" style="margin:4px 0 10px">'+esc(T.taskHint)+'</p>'+d.tasks.map((t,i)=>'<div class="tblock'+(i===activeTi?' active':'')+'" data-ti="'+i+'"><span class="tag now ptag">'+esc(T.pastingHere)+'</span>'+contTag(t)+'<div class="trow" style="margin:0"><input type="text" data-tt="'+i+'" value="'+esc(t.text)+'" placeholder="'+esc(T.taskPh)+'" aria-label="'+esc(T.taskN(i+1))+'"><input type="number" min="0" max="40" data-tn="'+i+'" value="'+(+t.target||0)+'" aria-label="'+esc(T.timesDay)+'" title="'+esc(T.timesDay)+'"><button class="icon" data-ed="rmtask" data-i="'+i+'" aria-label="'+esc(T.remove)+'">×</button></div>'+thumbsHtml(t.pages,i)+tracksHtml(t.tracks,i)+dropHtml(i,T.pasteTask)+'</div>').join('')+'<button class="btn ghost sm" data-ed="addtask">'+esc(T.addTask)+'</button></div>'+
   '<details class="gen"'+(genOpen?' open':'')+'><summary>'+esc(T.general)+'</summary><p class="small muted" style="margin:0 0 10px">'+esc(T.generalHint)+'</p>'+thumbsHtml(d.pages,'g')+tracksHtml(d.tracks,'g')+dropHtml('g',T.pasteHere)+'</details>'+
   '<label class="f">'+esc(T.notes)+'<textarea id="ed-notes" placeholder="'+esc(T.notesPh)+'">'+esc(d.notes)+'</textarea></label>'+
   '<label class="switch"><input type="checkbox" id="ed-keep" '+(d.keep?'checked':'')+'> '+esc(T.keep)+'</label>'+
   '<p class="small muted" style="margin:0" aria-live="polite">'+(busyUp?esc(T.uploading):'')+'</p>'+
   '<div class="spread">'+(draftId?'<button class="btn ghost" data-ed="del" style="color:var(--red)">'+esc(T.delLesson)+'</button>':'<span></span>')+'<div class="row"><button class="btn ghost" data-ed="close">'+esc(T.cancel)+'</button><button class="btn" data-ed="save">'+esc(T.save)+'</button></div></div>';
   hydrate(b);
+  $('#ed-date').onchange=()=>{syncDraft();drawEditor()};
   b.querySelectorAll('[data-drop]').forEach(dr=>{const w=dr.dataset.drop;dr.ondragover=e=>{e.preventDefault();dr.classList.add('over')};dr.ondragleave=()=>dr.classList.remove('over');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('over');addFiles([...e.dataTransfer.files],w)}});
   b.querySelectorAll('[data-up]').forEach(inp=>{inp.onchange=e=>addFiles([...e.target.files],inp.dataset.up)})}
 function setActive(i){activeTi=i;$('#edbox').querySelectorAll('.tblock').forEach(el=>el.classList.toggle('active',+el.dataset.ti===i))}
@@ -592,7 +628,7 @@ async function addFiles(files,w){syncDraft();if(w===undefined)w=draft.tasks.leng
   busyUp--;if(draft)drawEditor()}
 function closeEditor(save){if(save){if(readOnly)return toast(T.viewOnly);syncDraft();if(busyUp)return toast(T.waitUp);
     draft.tasks=draft.tasks.filter(t=>t.text.trim()||t.pages.length||t.tracks.length);delete draft.current;const id=draftId||uid();const old=S.units[id];
-    const keep=new Set(allMedia(draft).map(mKey));if(old)allMedia(old).forEach(m=>{if(!keep.has(mKey(m)))dropMedia(m)});added.forEach(m=>{if(!keep.has(mKey(m)))dropMedia(m)});
+    const keep=new Set(allMedia(draft).map(mKey));if(old)allMedia(old).forEach(m=>{if(!keep.has(mKey(m))&&!usedElsewhere(mKey(m),id))dropMedia(m)});added.forEach(m=>{if(!keep.has(mKey(m)))dropMedia(m)});
     put('units',id,draft)}
   else added.forEach(dropMedia);
   draft=null;$('#editor').classList.remove('open');render()}
@@ -713,12 +749,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,a,input')
   const ed=t.dataset.ed;if(ed){syncDraft();const i=+t.dataset.i;
     if(ed==='close')return closeEditor(false);if(ed==='save')return closeEditor(true);
     if(ed==='addtask'){draft.tasks.push(newTask());activeTi=draft.tasks.length-1;drawEditor();$('#edbox').querySelectorAll('[data-tt]')[activeTi].focus();return}
+    if(ed==='carry'){carryTasks([t.dataset.c]);return}
+    if(ed==='carryall'){const p=prevLesson(draft);if(p)carryTasks(p.tasks.map(x=>x.id));return}
     if(ed==='rmtask'){draft.tasks.splice(i,1);activeTi=0;return drawEditor()}
     const h=holder(t.dataset.w||'g');
     if(ed==='rmimg'){h.pages.splice(i,1);return drawEditor()}
     if(ed==='left'){const p=h.pages;[p[i-1],p[i]]=[p[i],p[i-1]];return drawEditor()}
     if(ed==='rmtrack'){h.tracks.splice(i,1);return drawEditor()}
-    if(ed==='del'){const id=draftId;return ask(T.delQ(draft.title||T.untitled),()=>{const u=S.units[id];if(u)allMedia(u).forEach(dropMedia);added.forEach(dropMedia);remove('units',id);draft=null;$('#editor').classList.remove('open');render()})}}
+    if(ed==='del'){const id=draftId;return ask(T.delQ(draft.title||T.untitled),()=>{const u=S.units[id];if(u)allMedia(u).forEach(m=>{if(!usedElsewhere(mKey(m),id))dropMedia(m)});added.forEach(dropMedia);remove('units',id);draft=null;$('#editor').classList.remove('open');render()})}}
   const x=t.dataset.x;if(x){if(x==='close'){$('#exsheet').classList.remove('open');return}
     if(x==='save'){const name=$('#x-name').value.trim();if(!name){toast(T.needName);return}const old=exId?S.exercises[exId]:{on:true,order:99};put('exercises',exId||uid(),{...old,name,cat:catKey($('#x-cat').value),target:Math.max(0,Math.min(40,+$('#x-t').value||0)),notes:$('#x-notes').value});$('#exsheet').classList.remove('open');render();return}
     if(x==='del'){const id=exId;ask(T.delExQ,()=>{remove('exercises',id);$('#exsheet').classList.remove('open');render()})}}
